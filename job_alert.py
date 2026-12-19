@@ -55,7 +55,7 @@ from datetime import datetime, timedelta, timezone
 # Optional, for whoever hands this script out: put a link to your own copy of
 # companies.json here (for example a GitHub "raw" link). Every copy of the
 # script then picks up the companies you add, once a day.
-DIRECTORY_URL = "https://raw.githubusercontent.com/perryvegehan/job-alert/main/companies.json"
+DIRECTORY_URL = "https://raw.githubusercontent.com/shiva119127/job-search/main/companies.json"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("JOB_ALERT_HOME") or os.path.join(os.path.expanduser("~"), ".job-alert")
