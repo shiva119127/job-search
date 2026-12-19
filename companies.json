@@ -141,7 +141,7 @@
     {"name": "Nykaa", "careers": "https://careers.nykaa.com/"},
     {"name": "Lenskart", "careers": "https://lenskartcareers.recruitee.com"},
     {"name": "Juspay", "careers": "https://juspay.io/careers"},
-    {"name": "Rippling", "careers": "https://ats.rippling.com/rippling/jobs"},
+    {"name": "Rippling", "url": "https://www.rippling.com/en-GB/careers/open-roles"},
     {"name": "Innovaccer", "careers": "https://apply.workable.com/innovaccer-analytics/"},
     {"name": "Chargebee", "careers": "https://jobs.chargebee.com/"},
     {"name": "CleverTap", "careers": "https://clevertap.darwinbox.in/ms/candidate/careers/"},
