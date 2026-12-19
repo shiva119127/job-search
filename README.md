@@ -7,6 +7,8 @@ A personal job-hunting assistant with a modern dark-mode web UI. Type the compan
 
 Apply on day one, not three weeks later. Runs locally on your computer with zero accounts or external dependencies—just Python.
 
+![Job Alert UI](ui-preview.png)
+
 ## 0. Get this folder
 
 On the GitHub page, click the green **Code** button, then **Download ZIP**, and unzip it. If you use git, you can also run `git clone` on the repository link instead.
