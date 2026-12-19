@@ -1369,6 +1369,27 @@ a.b.apply:hover {
 }
 details { margin-top: 8px; }
 summary { cursor: pointer; color: var(--muted); }
+.search-wrap {
+  margin: 0 0 24px;
+}
+#q {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+#q:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+}
+#q::placeholder {
+  color: var(--muted);
+}
 """
 
 
@@ -1396,14 +1417,16 @@ def write_results_html(path, heading, subtitle, blocks, profile):
     parts = [f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
              f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
              f"<title>{e(heading)}</title><style>{CSS}</style></head><body><main>"
-             f"<h1>{e(heading)}</h1><p class='sub'>{e(subtitle)}</p>"]
+             f"<h1>{e(heading)}</h1><p class='sub'>{e(subtitle)}</p>"
+             f"<div class='search-wrap'><input id='q' type='search' placeholder='Search jobs by role, company, or location...'></div>"]
     for b in with_jobs:
-        parts.append(f"<section><h2>{e(b['name'])} <small>{len(b['jobs'])} job(s) &middot; "
+        jobs_sorted = sorted(b["jobs"], key=lambda j: str(j.get("posted") or ""), reverse=True)
+        parts.append(f"<section data-company='{e(b['name'].lower())}'><h2>{e(b['name'])} <small>{len(jobs_sorted)} job(s) &middot; "
                      f"{e(b.get('label', ''))}</small></h2>")
-        parts += [_job_html(j, profile) for j in b["jobs"]]
+        parts += [_job_html(j, profile) for j in jobs_sorted]
         parts.append(_people_html(b["people"]) + "</section>")
     for b in without:
-        parts.append(f"<section><h2>{e(b['name'])} <small>{e(b.get('label', ''))}</small></h2>")
+        parts.append(f"<section data-company='{e(b['name'].lower())}'><h2>{e(b['name'])} <small>{e(b.get('label', ''))}</small></h2>")
         link = (f" <a href='{e(b['careers'])}' target='_blank' rel='noopener'>Open their careers page</a>"
                 if b.get("careers") else "")
         if b.get("error"):
@@ -1413,7 +1436,27 @@ def write_results_html(path, heading, subtitle, blocks, profile):
         else:
             parts.append("<div class='none'>No matching jobs in this period.</div>")
         parts.append(_people_html(b["people"]) + "</section>")
-    parts.append("</main></body></html>")
+    parts.append("""<script>
+const q = document.getElementById('q');
+q.addEventListener('input', () => {
+  const term = q.value.trim().toLowerCase();
+  document.querySelectorAll('section').forEach(sec => {
+    const comp = sec.dataset.company || '';
+    const jobs = sec.querySelectorAll('.job');
+    if (!jobs.length) {
+      sec.style.display = (!term || comp.includes(term)) ? '' : 'none';
+      return;
+    }
+    let any = false;
+    jobs.forEach(j => {
+      const match = !term || comp.includes(term) || j.textContent.toLowerCase().includes(term);
+      j.style.display = match ? '' : 'none';
+      if (match) any = true;
+    });
+    sec.style.display = any ? '' : 'none';
+  });
+});
+</script></main></body></html>""")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write("".join(parts))
@@ -1483,7 +1526,7 @@ def run_checks(companies, profile, days, state, progress=True):
 def describe_profile(profile, days):
     level = LEVELS.get(profile.get("level") or "any", LEVELS["any"])["label"]
     where = ", ".join(profile.get("locations") or []) or "anywhere"
-    period = "the last 24 hours" if days == 1 else f"the last {days} days"
+    period = "all open postings" if days >= 3650 else ("the last 24 hours" if days == 1 else f"the last {days} days")
     return f"{profile.get('role_label', 'Jobs').title()} roles, {level.lower()}, in {where}, posted in {period}."
 
 
@@ -1752,7 +1795,7 @@ def cmd_setup(args, cfg):
     if any(getattr(args, k, None) is not None for k in SETUP_FLAGS):
         if setup_from_flags(args, cfg) and cfg["companies"]:
             print("\nHere's what was posted recently:\n")
-            args.days = 1
+            args.days = 3650
             args.no_open = getattr(args, "no_open", False)
             cmd_today(args, cfg)
         return
@@ -1803,7 +1846,7 @@ def cmd_setup(args, cfg):
         cmd_install(args, cfg)
 
     print("\nAll set. Here's what was posted recently:\n")
-    args.days = getattr(args, "days", 1) or 1
+    args.days = getattr(args, "days", 3650) or 3650
     args.no_open = getattr(args, "no_open", False)
     cmd_today(args, cfg)
     print("\nNext time, just run the script again to see today's jobs.")
@@ -1909,7 +1952,7 @@ def main():
     s.add_argument("--exp", help="intern, fresher, 1-3, 3-6, 6+ or any")
     s.add_argument("--loc", help="cities, comma separated (default india = anywhere in India; 'anywhere' = no filter)")
     for p in (s, sub.add_parser("today", help="jobs posted recently at the companies you watch")):
-        p.add_argument("--days", type=int, default=1, help="how many days back to look (default 1)")
+        p.add_argument("--days", type=int, default=3650, help="how many days back to look (default: all open jobs)")
         p.add_argument("--no-open", action="store_true", help="don't open the results in the browser")
     st = sub.add_parser("setup", help="answer the setup questions, or give the answers as options")
     st.add_argument("--role", help="menu numbers (e.g. 1 or 1,2) or your own keywords, comma separated")
@@ -1932,13 +1975,13 @@ def main():
     cmd = args.cmd
     if cmd is None:
         cmd = "today" if cfg.get("profile") and cfg.get("companies") else "setup"
-        args.days, args.no_open = 1, False
+        args.days, args.no_open = 3650, False
     if cmd in ("today", "run", "watch") and not cfg.get("profile"):
         if not interactive():
             log("Not set up yet. Run the script in a terminal first.")
             return
         cmd = "setup"
-        args.days, args.no_open = 1, False
+        args.days, args.no_open = 3650, False
     commands = {"search": cmd_search, "today": cmd_today, "add": cmd_add, "find": cmd_find, "remove": cmd_remove,
                 "companies": cmd_companies, "setup": cmd_setup, "install": cmd_install,
                 "uninstall": cmd_uninstall, "run": cmd_run, "watch": cmd_watch,
