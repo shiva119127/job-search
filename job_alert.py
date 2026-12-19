@@ -457,9 +457,10 @@ def detect_source(url):
     if host == "careers.google.com" or (host.endswith("google.com") and "careers" in u.path):
         return {"ats": "google", "key": "google", "label": "Google Careers"}
 
-    raise ValueError("This careers site isn't supported. Links that work contain myworkdayjobs.com, "
-                     "greenhouse.io, lever.co, ashbyhq.com, smartrecruiters.com, oraclecloud.com, "
-                     "amazon.jobs or google.com/about/careers.")
+    if u.scheme in ("http", "https") and host:
+        return {"ats": "generic", "url": url, "key": url, "label": host}
+
+    raise ValueError("Please provide a valid http(s) URL for the careers page.")
 
 
 def workday_days(s):
@@ -723,13 +724,83 @@ def fetch_google(src, ctx):
     return out
 
 
+def fetch_generic(src, ctx):
+    """Best-effort scraper for independent startup career pages (JSON-LD JobPosting or job links)."""
+    from urllib.parse import urljoin, urlparse
+    base_url = src["url"]
+    try:
+        page = http_get(base_url)
+    except Exception:
+        return []
+
+    jobs = []
+    seen_urls = set()
+
+    # 1. Check JSON-LD JobPosting schema if present
+    for m in re.finditer(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', page, re.S | re.I):
+        try:
+            data = json.loads(m.group(1))
+            items = data if isinstance(data, list) else [data]
+            for item in items:
+                if isinstance(item, dict) and item.get("@type") == "JobPosting":
+                    title = (item.get("title") or "").strip()
+                    jurl = urljoin(base_url, item.get("url") or base_url)
+                    loc = ""
+                    jl = item.get("jobLocation")
+                    if isinstance(jl, dict):
+                        addr = jl.get("address") or {}
+                        if isinstance(addr, dict):
+                            loc = ", ".join(filter(None, [addr.get("addressLocality"), addr.get("addressCountry")]))
+                    if title and jurl not in seen_urls:
+                        seen_urls.add(jurl)
+                        jobs.append(mkjob(title=title, url=jurl, location=loc,
+                                          posted=item.get("datePosted")))
+        except Exception:
+            pass
+
+    if jobs:
+        return jobs
+
+    # 2. Fallback: scan <a> tags for career/job links
+    job_kw = re.compile(r"\b(engineer|developer|intern|software|ai|ml|data|product|design|analyst|backend|frontend|fullstack|devops|sre|qa|manager)\b", re.I)
+    career_kw = re.compile(r"(career|jobs|openings|positions|join-us|hiring)", re.I)
+    links = re.findall(r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', page, re.S | re.I)
+
+    # If this looks like a homepage, try following a /careers or /jobs link once
+    if not career_kw.search(urlparse(base_url).path):
+        for href, text in links:
+            clean_text = re.sub(r"<[^>]+>", " ", text).strip()
+            if career_kw.search(href) or career_kw.search(clean_text):
+                cand = urljoin(base_url, href)
+                if urlparse(cand).netloc == urlparse(base_url).netloc and cand != base_url:
+                    try:
+                        page = http_get(cand)
+                        base_url = cand
+                        links = re.findall(r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', page, re.S | re.I)
+                        break
+                    except Exception:
+                        pass
+
+    for href, text in links:
+        clean_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
+        if not clean_text or len(clean_text) < 4 or len(clean_text) > 120:
+            continue
+        if job_kw.search(clean_text) or ("/job" in href.lower() or "/career" in href.lower()):
+            jurl = urljoin(base_url, href)
+            if jurl not in seen_urls and jurl.startswith("http"):
+                seen_urls.add(jurl)
+                jobs.append(mkjob(title=clean_text, url=jurl, location=""))
+    return jobs
+
+
 FETCHERS = {"workday": fetch_workday, "greenhouse": fetch_greenhouse, "lever": fetch_lever,
             "ashby": fetch_ashby, "smartrecruiters": fetch_smartrecruiters,
-            "oracle": fetch_oracle, "amazon": fetch_amazon, "google": fetch_google}
+            "oracle": fetch_oracle, "amazon": fetch_amazon, "google": fetch_google,
+            "generic": fetch_generic}
 DETAILS = {"workday": detail_workday, "greenhouse": detail_greenhouse,
            "smartrecruiters": detail_smartrecruiters}
 # Sites where we read every open job (so any job we haven't seen is new).
-FULL_BOARD = {"greenhouse", "lever", "ashby", "smartrecruiters"}
+FULL_BOARD = {"greenhouse", "lever", "ashby", "smartrecruiters", "generic"}
 
 
 # --------------------------------------------------------------------------- #
