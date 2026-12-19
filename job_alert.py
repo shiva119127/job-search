@@ -724,15 +724,25 @@ def fetch_google(src, ctx):
     return out
 
 
-def fetch_generic(src, ctx):
-    """Best-effort scraper for independent startup career pages (JSON-LD JobPosting or job links)."""
-    from urllib.parse import urljoin, urlparse
-    base_url = src["url"]
+def _render_dom(url):
+    """Render a JS-heavy career page using headless Chrome if installed."""
+    import subprocess
+    chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    if not os.path.exists(chrome):
+        return ""
     try:
-        page = http_get(base_url)
+        res = subprocess.run(
+            [chrome, "--headless", "--disable-gpu", "--no-sandbox",
+             "--virtual-time-budget=6000", "--dump-dom", url],
+            capture_output=True, text=True, timeout=20
+        )
+        return res.stdout or ""
     except Exception:
-        return []
+        return ""
 
+
+def _extract_generic_jobs(page, base_url):
+    from urllib.parse import urljoin
     jobs = []
     seen_urls = set()
 
@@ -762,35 +772,58 @@ def fetch_generic(src, ctx):
         return jobs
 
     # 2. Fallback: scan <a> tags for career/job links
-    job_kw = re.compile(r"\b(engineer|developer|intern|software|ai|ml|data|product|design|analyst|backend|frontend|fullstack|devops|sre|qa|manager)\b", re.I)
-    career_kw = re.compile(r"(career|jobs|openings|positions|join-us|hiring)", re.I)
+    job_kw = re.compile(r"\b(engineer|developer|intern|software|ai|ml|data|product|design|analyst|backend|frontend|fullstack|devops|sre|qa|manager|architect|scientist|consultant)\b", re.I)
     links = re.findall(r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', page, re.S | re.I)
-
-    # If this looks like a homepage, try following a /careers or /jobs link once
-    if not career_kw.search(urlparse(base_url).path):
-        for href, text in links:
-            clean_text = re.sub(r"<[^>]+>", " ", text).strip()
-            if career_kw.search(href) or career_kw.search(clean_text):
-                cand = urljoin(base_url, href)
-                if urlparse(cand).netloc == urlparse(base_url).netloc and cand != base_url:
-                    try:
-                        page = http_get(cand)
-                        base_url = cand
-                        links = re.findall(r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', page, re.S | re.I)
-                        break
-                    except Exception:
-                        pass
-
     for href, text in links:
         clean_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
         if not clean_text or len(clean_text) < 4 or len(clean_text) > 120:
             continue
-        if job_kw.search(clean_text) or ("/job" in href.lower() or "/career" in href.lower()):
+        if job_kw.search(clean_text) or ("/job" in href.lower() or "/career" in href.lower() or "/position" in href.lower()):
             jurl = urljoin(base_url, href)
             if jurl not in seen_urls and jurl.startswith("http"):
                 seen_urls.add(jurl)
                 jobs.append(mkjob(title=clean_text, url=jurl, location=""))
     return jobs
+
+
+def fetch_generic(src, ctx):
+    """Best-effort scraper for independent & JS-rendered career pages."""
+    from urllib.parse import urljoin, urlparse
+    base_url = src["url"]
+    try:
+        page = http_get(base_url)
+    except Exception:
+        page = ""
+
+    if page:
+        jobs = _extract_generic_jobs(page, base_url)
+        if jobs:
+            return jobs
+
+        # If this looks like a homepage, try following a /careers or /jobs link once
+        career_kw = re.compile(r"(career|jobs|openings|positions|join-us|hiring)", re.I)
+        if not career_kw.search(urlparse(base_url).path):
+            links = re.findall(r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', page, re.S | re.I)
+            for href, text in links:
+                clean_text = re.sub(r"<[^>]+>", " ", text).strip()
+                if career_kw.search(href) or career_kw.search(clean_text):
+                    cand = urljoin(base_url, href)
+                    if urlparse(cand).netloc == urlparse(base_url).netloc and cand != base_url:
+                        try:
+                            sub_page = http_get(cand)
+                            jobs = _extract_generic_jobs(sub_page, cand)
+                            if jobs:
+                                return jobs
+                            base_url = cand
+                            break
+                        except Exception:
+                            pass
+
+    # Fallback: render JS with headless Chrome
+    dom = _render_dom(base_url)
+    if dom:
+        return _extract_generic_jobs(dom, base_url)
+    return []
 
 
 FETCHERS = {"workday": fetch_workday, "greenhouse": fetch_greenhouse, "lever": fetch_lever,
@@ -892,7 +925,7 @@ def enrich(src, jobs, profile, state):
 
 
 def company_urls(c):
-    return list(c.get("urls") or ([c["url"]] if c.get("url") else []))
+    return list(c.get("urls") or ([c["url"]] if c.get("url") else ([c["careers"]] if c.get("careers") else [])))
 
 
 def check_source(src, profile, days, state, only_new):
