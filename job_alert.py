@@ -763,7 +763,7 @@ def _extract_generic_jobs(page, base_url):
                             loc = ", ".join(filter(None, [addr.get("addressLocality"), addr.get("addressCountry")]))
                     if title and jurl not in seen_urls:
                         seen_urls.add(jurl)
-                        jobs.append(mkjob(title=title, url=jurl, location=loc,
+                        jobs.append(mkjob(jid=jurl, title=title, url=jurl, location=loc,
                                           posted=item.get("datePosted")))
         except Exception:
             pass
@@ -782,7 +782,7 @@ def _extract_generic_jobs(page, base_url):
             jurl = urljoin(base_url, href)
             if jurl not in seen_urls and jurl.startswith("http"):
                 seen_urls.add(jurl)
-                jobs.append(mkjob(title=clean_text, url=jurl, location=""))
+                jobs.append(mkjob(jid=jurl, title=clean_text, url=jurl, location=""))
     return jobs
 
 
