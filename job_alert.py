@@ -457,6 +457,10 @@ def detect_source(url):
     if host == "careers.google.com" or (host.endswith("google.com") and "careers" in u.path):
         return {"ats": "google", "key": "google", "label": "Google Careers"}
 
+    if host == "ats.rippling.com" and parts:
+        return {"ats": "rippling", "board": parts[0], "key": f"rippling:{parts[0]}", "label": "Rippling ATS"}
+    if host.endswith("rippling.com") and "careers" in u.path:
+        return {"ats": "rippling", "board": "rippling", "key": "rippling:rippling", "label": "Rippling ATS"}
     if u.scheme in ("http", "https") and host:
         return {"ats": "generic", "url": url, "key": url, "label": host}
 
@@ -776,7 +780,7 @@ def _extract_generic_jobs(page, base_url):
     links = re.findall(r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', page, re.S | re.I)
     for href, text in links:
         clean_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
-        if not clean_text or len(clean_text) < 4 or len(clean_text) > 120:
+        if not clean_text or len(clean_text) < 4 or len(clean_text) > 250:
             continue
         if job_kw.search(clean_text) or ("/job" in href.lower() or "/career" in href.lower() or "/position" in href.lower()):
             jurl = urljoin(base_url, href)
@@ -791,7 +795,7 @@ def fetch_generic(src, ctx):
     from urllib.parse import urljoin, urlparse
     base_url = src["url"]
     try:
-        page = http_get(base_url)
+        page = http(base_url, want="text")
     except Exception:
         page = ""
 
@@ -810,7 +814,7 @@ def fetch_generic(src, ctx):
                     cand = urljoin(base_url, href)
                     if urlparse(cand).netloc == urlparse(base_url).netloc and cand != base_url:
                         try:
-                            sub_page = http_get(cand)
+                            sub_page = http(cand, want="text")
                             jobs = _extract_generic_jobs(sub_page, cand)
                             if jobs:
                                 return jobs
@@ -826,14 +830,23 @@ def fetch_generic(src, ctx):
     return []
 
 
+def fetch_rippling(src, ctx):
+    data = http(f"https://api.rippling.com/platform/api/ats/v1/board/{src['board']}/jobs", want="json")
+    if not isinstance(data, list):
+        return []
+    return [mkjob(jid=j["uuid"], title=j["name"], url=j["url"],
+                  location=(j.get("workLocation") or {}).get("label") or "")
+            for j in data if j.get("uuid") and j.get("name") and j.get("url")]
+
+
 FETCHERS = {"workday": fetch_workday, "greenhouse": fetch_greenhouse, "lever": fetch_lever,
             "ashby": fetch_ashby, "smartrecruiters": fetch_smartrecruiters,
             "oracle": fetch_oracle, "amazon": fetch_amazon, "google": fetch_google,
-            "generic": fetch_generic}
+            "rippling": fetch_rippling, "generic": fetch_generic}
 DETAILS = {"workday": detail_workday, "greenhouse": detail_greenhouse,
            "smartrecruiters": detail_smartrecruiters}
 # Sites where we read every open job (so any job we haven't seen is new).
-FULL_BOARD = {"greenhouse", "lever", "ashby", "smartrecruiters", "generic"}
+FULL_BOARD = {"greenhouse", "lever", "ashby", "smartrecruiters", "rippling", "generic"}
 
 
 # --------------------------------------------------------------------------- #
