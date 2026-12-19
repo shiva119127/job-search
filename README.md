@@ -1,13 +1,11 @@
 # Job Alert
 
-Type the companies you want. Each day you get:
+A personal job-hunting assistant with a modern dark-mode web UI. Type the companies you want, and each day you get:
 
 - the jobs they **posted today** that fit your role and experience, with the **Apply** link
 - LinkedIn searches for **people at that company** to ask for a referral: alumni from your college, people in your role, and recruiters
 
-Apply on day one, not three weeks later.
-
-It runs on your own computer. You don't need an account or to install anything except Python.
+Apply on day one, not three weeks later. Runs locally on your computer with zero accounts or external dependencies—just Python.
 
 ## 0. Get this folder
 
