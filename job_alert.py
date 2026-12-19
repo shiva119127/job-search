@@ -896,13 +896,18 @@ def company_urls(c):
 
 
 def check_source(src, profile, days, state, only_new):
-    ctx = {"days": days, "country": country_hint(profile),
-           "places": profile.get("locations") or [], "cache": state}
+    unfiltered = bool(profile.get("unfiltered"))
+    ctx = {"days": days,
+           "country": None if unfiltered else country_hint(profile),
+           "places": [] if unfiltered else (profile.get("locations") or []),
+           "cache": state}
     raw = FETCHERS[src["ats"]](src, ctx)
     seen = state["seen"].get(src["key"])
     first = seen is None
 
     def recent(j, max_days):
+        if max_days >= 3650:
+            return True
         if j["age_h"] is not None:
             return j["age_h"] <= max_days * 24
         # The site doesn't show a date: use when we first saw the job (not on our first look).
@@ -915,6 +920,9 @@ def check_source(src, profile, days, state, only_new):
             pool = [j for j in pool if recent(j, ALERT_MAX_AGE_DAYS)]
     else:
         pool = [j for j in raw if recent(j, days)]
+    if unfiltered:
+        mark_seen(state, src["key"], raw)
+        return pool, first
     locs = profile.get("locations") or []
     cand = [j for j in pool if title_ok(j["title"], profile) and loc_ok(j["location"], locs)]
     enrich(src, cand, profile, state)
@@ -1371,24 +1379,35 @@ details { margin-top: 8px; }
 summary { cursor: pointer; color: var(--muted); }
 .search-wrap {
   margin: 0 0 24px;
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1.2fr;
+  gap: 10px;
 }
-#q {
+@media (max-width: 720px) {
+  .search-wrap { grid-template-columns: 1fr; }
+}
+#q, .flt {
   width: 100%;
-  padding: 12px 16px;
+  padding: 11px 14px;
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
-  font-size: 15px;
+  font-size: 14px;
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-#q:focus {
+#q:focus, .flt:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
 }
-#q::placeholder {
+#q::placeholder, .flt::placeholder {
   color: var(--muted);
+}
+.count-bar {
+  color: var(--muted);
+  font-size: 13px;
+  margin: -14px 0 18px;
 }
 """
 
@@ -1396,11 +1415,15 @@ summary { cursor: pointer; color: var(--muted); }
 def _job_html(j, profile):
     e = html.escape
     tags = f'<span class="tag">{e(age_label(j))}</span>'
-    if j.get("min_years") is not None:
+    yrs = j.get("min_years")
+    if yrs is not None:
         cls = "tag" if years_ok(j, profile) else "tag y"
-        tags += f'<span class="{cls}">asks for {j["min_years"]}+ yrs</span>'
-    return (f'<div class="job"><div class="t">{e(j["title"])}{tags}</div>'
-            f'<div class="meta">{e(j["location"] or "Location not shown")}</div>'
+        tags += f'<span class="{cls}">asks for {yrs}+ yrs</span>'
+    loc = j.get("location") or "Location not shown"
+    return (f'<div class="job" data-title="{e(j["title"].lower())}" data-loc="{e(loc.lower())}" '
+            f'data-yrs="{yrs if yrs is not None else ""}">'
+            f'<div class="t">{e(j["title"])}{tags}</div>'
+            f'<div class="meta">{e(loc)}</div>'
             f'<a class="b apply" href="{e(j["url"])}" target="_blank" rel="noopener">Apply</a></div>')
 
 
@@ -1418,7 +1441,27 @@ def write_results_html(path, heading, subtitle, blocks, profile):
              f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
              f"<title>{e(heading)}</title><style>{CSS}</style></head><body><main>"
              f"<h1>{e(heading)}</h1><p class='sub'>{e(subtitle)}</p>"
-             f"<div class='search-wrap'><input id='q' type='search' placeholder='Search jobs by role, company, or location...'></div>"]
+             f"<div class='search-wrap'>"
+             f"<input id='q' type='search' placeholder='Search role, company, keyword...'>"
+             f"<select id='f-role' class='flt'>"
+             f"<option value=''>All Roles</option>"
+             f"<option value='software'>Software / Engineering</option>"
+             f"<option value='ai'>AI / ML / Data</option>"
+             f"<option value='product'>Product / Growth</option>"
+             f"<option value='design'>Design / UX</option>"
+             f"<option value='devops'>DevOps / Cloud / SRE</option>"
+             f"<option value='qa'>QA / Security</option>"
+             f"<option value='business'>Business / Sales / Ops</option>"
+             f"</select>"
+             f"<select id='f-exp' class='flt'>"
+             f"<option value=''>All Experience</option>"
+             f"<option value='intern'>Internship</option>"
+             f"<option value='fresher'>Fresher / Entry (0-1 yr)</option>"
+             f"<option value='mid'>1-3 yrs</option>"
+             f"<option value='senior'>3+ yrs</option>"
+             f"</select>"
+             f"<input id='f-loc' class='flt' type='search' placeholder='City (e.g. Bangalore, Delhi)'>"
+             f"</div><div id='count' class='count-bar'></div>"]
     for b in with_jobs:
         jobs_sorted = sorted(b["jobs"], key=lambda j: str(j.get("posted") or ""), reverse=True)
         parts.append(f"<section data-company='{e(b['name'].lower())}'><h2>{e(b['name'])} <small>{len(jobs_sorted)} job(s) &middot; "
@@ -1438,24 +1481,68 @@ def write_results_html(path, heading, subtitle, blocks, profile):
         parts.append(_people_html(b["people"]) + "</section>")
     parts.append("""<script>
 const q = document.getElementById('q');
-q.addEventListener('input', () => {
+const fRole = document.getElementById('f-role');
+const fExp = document.getElementById('f-exp');
+const fLoc = document.getElementById('f-loc');
+const countEl = document.getElementById('count');
+
+const ROLE_RX = {
+  software: /\\b(software|swe|sde|developer|engineer|backend|frontend|full[- ]?stack|mobile|ios|android|web)\\b/i,
+  ai: /\\b(ai|ml|machine learning|deep learning|data scientist|data engineer|analytics|nlp|llm|genai|research)\\b/i,
+  product: /\\b(product|pm|tpm|growth|strategy|program manager)\\b/i,
+  design: /\\b(design|ux|ui|figma|creative)\\b/i,
+  devops: /\\b(devops|sre|cloud|infra|kubernetes|platform|reliability)\\b/i,
+  qa: /\\b(qa|test|sdet|quality|security|appsec|infosec)\\b/i,
+  business: /\\b(sales|marketing|business|operations|ops|finance|hr|recruit|account|customer)\\b/i
+};
+
+function matchExp(title, yrs, exp) {
+  if (!exp) return true;
+  const isIntern = /\\b(intern|internship|co-op|trainee|apprentice)\\b/i.test(title);
+  if (exp === 'intern') return isIntern;
+  if (exp === 'fresher') return /\\b(fresher|entry|junior|new grad|graduate|associate)\\b/i.test(title) || (yrs !== '' && Number(yrs) <= 1);
+  if (exp === 'mid') return yrs !== '' ? (Number(yrs) >= 1 && Number(yrs) <= 3) : !isIntern;
+  if (exp === 'senior') return /\\b(senior|staff|principal|lead|manager|director|head)\\b/i.test(title) || (yrs !== '' && Number(yrs) >= 3);
+  return true;
+}
+
+function applyFilters() {
   const term = q.value.trim().toLowerCase();
+  const role = fRole.value;
+  const exp = fExp.value;
+  const cities = fLoc.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  let shownJobs = 0, shownCos = 0;
+
   document.querySelectorAll('section').forEach(sec => {
     const comp = sec.dataset.company || '';
     const jobs = sec.querySelectorAll('.job');
     if (!jobs.length) {
-      sec.style.display = (!term || comp.includes(term)) ? '' : 'none';
+      const showEmpty = !term && !role && !exp && !cities.length;
+      sec.style.display = (showEmpty || (term && comp.includes(term) && !role && !exp && !cities.length)) ? '' : 'none';
       return;
     }
     let any = false;
     jobs.forEach(j => {
-      const match = !term || comp.includes(term) || j.textContent.toLowerCase().includes(term);
+      const title = j.dataset.title || '';
+      const loc = j.dataset.loc || '';
+      const yrs = j.dataset.yrs || '';
+      const okTerm = !term || comp.includes(term) || j.textContent.toLowerCase().includes(term);
+      const okRole = !role || ROLE_RX[role].test(title);
+      const okExp = matchExp(title, yrs, exp);
+      const okLoc = !cities.length || cities.some(c => loc.includes(c) || (c === 'bangalore' && loc.includes('bengaluru')) || (c === 'bengaluru' && loc.includes('bangalore')));
+      const match = okTerm && okRole && okExp && okLoc;
       j.style.display = match ? '' : 'none';
-      if (match) any = true;
+      if (match) { any = true; shownJobs++; }
     });
     sec.style.display = any ? '' : 'none';
+    if (any) shownCos++;
   });
-});
+  countEl.textContent = `Showing ${shownJobs} job(s) across ${shownCos} company/companies`;
+}
+
+[q, fRole, fExp, fLoc].forEach(el => el.addEventListener('input', applyFilters));
+[fRole, fExp].forEach(el => el.addEventListener('change', applyFilters));
+applyFilters();
 </script></main></body></html>""")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -1539,15 +1626,14 @@ def cmd_today(args, cfg):
         return
     state = load_state()
     days = max(1, args.days)
-    blocks = run_checks(cfg["companies"], cfg["profile"], days, state)
+    unfiltered_profile = {**cfg["profile"], "unfiltered": True}
+    blocks = run_checks(cfg["companies"], unfiltered_profile, days, state)
     save_state(state)
     total = sum(len(b["jobs"]) for b in blocks)
     for b in blocks:
         print_block(b, show_empty=False)
-    print(f"\n{total} matching job(s). {describe_profile(cfg['profile'], days)}")
-    if total == 0:
-        print("Nothing new yet. Try  today --days 7  to see the past week.")
-    write_results_html(RESULTS_HTML, "Jobs for you", describe_profile(cfg["profile"], days), blocks, cfg["profile"])
+    print(f"\n{total} open job(s) fetched across {len(cfg['companies'])} companies.")
+    write_results_html(RESULTS_HTML, "All Open Jobs", "Filter by role, experience, city, or keyword below.", blocks, cfg["profile"])
     print(f"Clickable version: {RESULTS_HTML}")
     if not args.no_open:
         open_file(RESULTS_HTML)
