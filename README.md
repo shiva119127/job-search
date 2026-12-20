@@ -1,6 +1,6 @@
-# Job Alert
+# Job Hustle
 
-A personal job-hunting assistant with a modern dark-mode web UI. Type the companies you want, and each day you get:
+A personal job-hunting portal with a sunset-gradient web UI. Clone and run it once—no setup questions asked—and it scans 145+ companies and LinkedIn Jobs directly, letting you filter everything live in your browser:
 
 - the jobs they **posted today** that fit your role and experience, with the **Apply** link
 - LinkedIn searches for **people at that company** to ask for a referral: alumni from your college, people in your role, and recruiters
@@ -22,20 +22,15 @@ On the GitHub page, click the green **Code** button, then **Download ZIP**, and 
 
 ## 2. Start it
 
-- **Windows:** double-click **`Job Alert (Windows).bat`**
-- **Mac:** double-click **`Job Alert (Mac).command`**. If your Mac blocks it ("unidentified developer" or "can't be opened"), open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. On older macOS, right-click the file and choose **Open** instead. Or skip the file: open Terminal in this folder and type `python3 job_alert.py`.
+- **Windows:** double-click **`Job Alert (Windows).bat`** (starts **Job Hustle**)
+- **Mac:** double-click **`Job Alert (Mac).command`** (starts **Job Hustle**). If your Mac blocks it ("unidentified developer" or "can't be opened"), open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. On older macOS, right-click the file and choose **Open** instead. Or skip the file: open Terminal in this folder and type `python3 job_alert.py`.
 
-The first time, it asks 7 quick questions:
+When you run **Job Hustle** for the first time, it automatically loads all companies from `companies.json` (including **LinkedIn Jobs**) and opens your browser with interactive filters:
 
-1. What role do you want (software, data/ML, DevOps, QA, product, hardware)?
-2. Your experience (internship, fresher, 1-3 years...)
-3. Cities (just press Enter for anywhere in India)
-4. Your college (used to find alumni)
-5. Companies, e.g. `Google, Amazon, NVIDIA, JPMorgan, Swiggy`
-6. Phone alerts (optional)
-7. Check automatically every 30 minutes? (say yes)
-
-Then your browser opens a page with today's jobs, each with an **Apply** button and **referral** buttons.
+1. **Company Jobs / LinkedIn Jobs** tabs
+2. **Search by title** + **Roles**, **Experience**, and **Locations** filters
+3. **Remote jobs only** & **Internships only** toggles
+4. **100-per-page Load More** pagination and **LinkedIn referral** buttons for alumni, peers, and recruiters
 
 **After that:** double-click the same file any time to see today's jobs. If you said yes to question 7, your computer also checks every 30 minutes while it's on and pops up an alert when a new job appears.
 
