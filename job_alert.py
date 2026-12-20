@@ -58,14 +58,23 @@ from datetime import datetime, timedelta, timezone
 DIRECTORY_URL = "https://raw.githubusercontent.com/shiva119127/job-search/main/companies.json"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.environ.get("JOB_ALERT_HOME") or os.path.join(os.path.expanduser("~"), ".job-alert")
-CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
-STATE_PATH = os.path.join(DATA_DIR, "state.json")
-RESULTS_HTML = os.path.join(DATA_DIR, "results.html")
-ALERTS_HTML = os.path.join(DATA_DIR, "alerts.html")
+from storage import (
+    ALERTS_HTML,
+    CONFIG_PATH,
+    DATA_DIR,
+    DEFAULT_CONFIG,
+    LOG_PATH,
+    REMOTE_DIRECTORY,
+    RESULTS_HTML,
+    STATE_PATH,
+    load_config,
+    load_json,
+    load_state,
+    mark_seen,
+    save_json,
+    save_state,
+)
 FEEDBACK_EMAIL = "shiva.119127@gmail.com"
-LOG_PATH = os.path.join(DATA_DIR, "log.txt")
-REMOTE_DIRECTORY = os.path.join(DATA_DIR, "companies.remote.json")
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
@@ -75,12 +84,7 @@ WORKDAY_MAX_PAGES = 5       # 20 jobs a page, newest first
 MAX_DETAIL_FETCHES = 12     # per company per check, to read "X+ years" from descriptions
 ALERT_MAX_AGE_DAYS = 1      # for sites we only read the newest jobs of, alert on jobs this fresh
 
-DEFAULT_CONFIG = {
-    "profile": {},
-    "companies": [],
-    "check_every_minutes": 30,
-    "notify": {"desktop": True, "ntfy_topic": "", "telegram_bot_token": "", "telegram_chat_id": ""},
-}
+
 
 # --------------------------------------------------------------------------- #
 # What students pick from
@@ -1204,58 +1208,7 @@ def resolve_company(name, directory, ask_user=True):
         return {"name": name, "url": None, "careers": link}
 
 
-# --------------------------------------------------------------------------- #
-# Config / state
-# --------------------------------------------------------------------------- #
-def load_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
-
-
-def save_json(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
-
-
-def load_config():
-    cfg = load_json(CONFIG_PATH, None) or json.loads(json.dumps(DEFAULT_CONFIG))
-    for k, v in DEFAULT_CONFIG.items():
-        cfg.setdefault(k, json.loads(json.dumps(v)))
-    return cfg
-
-
-def load_state():
-    st = load_json(STATE_PATH, {})
-    st.setdefault("seen", {})
-    st.setdefault("details", {})
-    st.setdefault("alerts", [])
-    return st
-
-
-def mark_seen(state, key, jobs):
-    now = int(time.time())
-    seen = state["seen"].setdefault(key, {})
-    for j in jobs:
-        seen.setdefault(j["id"], now)
-
-
-def save_state(state):
-    cutoff = time.time() - 120 * 86400
-    for key, ids in state["seen"].items():
-        if len(ids) > 6000 or any(t < cutoff for t in ids.values()):
-            keep = sorted(((t, i) for i, t in ids.items() if t >= cutoff), reverse=True)[:6000]
-            state["seen"][key] = {i: t for t, i in keep}
-    det_cut = time.time() - 60 * 86400
-    state["details"] = {k: v for k, v in state["details"].items() if v.get("t", 0) >= det_cut}
-    state["alerts"] = state["alerts"][-300:]
-    save_json(STATE_PATH, state)
-
+# Config / state imported from storage.py
 
 def split_names(items):
     joined = " ".join(items)
@@ -1744,6 +1697,8 @@ def cmd_install(args, cfg):
             shutil.copy2(os.path.join(HERE, "companies.json"), os.path.join(app, "companies.json"))
         if os.path.exists(os.path.join(HERE, "ui_renderer.py")):
             shutil.copy2(os.path.join(HERE, "ui_renderer.py"), os.path.join(app, "ui_renderer.py"))
+        if os.path.exists(os.path.join(HERE, "storage.py")):
+            shutil.copy2(os.path.join(HERE, "storage.py"), os.path.join(app, "storage.py"))
     mins = min(59, max(10, int(cfg.get("check_every_minutes", 30))))
     system = platform.system()
     # A stable path (e.g. /opt/homebrew/bin/python3) survives Python upgrades better.
