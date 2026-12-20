@@ -852,7 +852,7 @@ def fetch_linkedin(src, ctx):
     loc_q = (qs.get("location") or ["India"])[0]
     jobs, seen = [], set()
     for kw in kws:
-        for start in (0, 10):
+        for start in range(0, 100, 10):
             api = (f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
                    f"?keywords={quote(kw)}&location={quote(loc_q)}&start={start}")
             try:
@@ -1517,6 +1517,25 @@ summary { cursor: pointer; color: var(--muted); }
   font-size: 13px;
   margin: -14px 0 18px;
 }
+.load-more-wrap {
+  text-align: center;
+  margin: 24px 0 0;
+}
+#load-more {
+  padding: 12px 28px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+#load-more:hover {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
 """
 
 
@@ -1587,12 +1606,16 @@ def write_results_html(path, heading, subtitle, blocks, profile):
         else:
             parts.append("<div class='none'>No matching jobs in this period.</div>")
         parts.append(_people_html(b["people"]) + "</section>")
-    parts.append("""<script>
+    parts.append("""<div class="load-more-wrap"><button id="load-more" style="display:none">Load More Jobs</button></div>
+<script>
 const q = document.getElementById('q');
 const fRole = document.getElementById('f-role');
 const fExp = document.getElementById('f-exp');
 const fLoc = document.getElementById('f-loc');
 const countEl = document.getElementById('count');
+const loadMoreBtn = document.getElementById('load-more');
+const PAGE_SIZE = 100;
+let pageLimit = PAGE_SIZE;
 
 const ROLE_RX = {
   software: /\\b(software|swe|sde|developer|engineer|backend|frontend|full[- ]?stack|mobile|ios|android|web)\\b/i,
@@ -1614,22 +1637,23 @@ function matchExp(title, yrs, exp) {
   return true;
 }
 
-function applyFilters() {
+function applyFilters(resetPage = true) {
+  if (resetPage) pageLimit = PAGE_SIZE;
   const term = q.value.trim().toLowerCase();
   const role = fRole.value;
   const exp = fExp.value;
   const cities = fLoc.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-  let shownJobs = 0, shownCos = 0;
+  let totalMatches = 0, shownJobs = 0, shownCos = 0;
 
   document.querySelectorAll('section').forEach(sec => {
     const comp = sec.dataset.company || '';
     const jobs = sec.querySelectorAll('.job');
     if (!jobs.length) {
-      const showEmpty = !term && !role && !exp && !cities.length;
+      const showEmpty = !term && !role && !exp && !cities.length && totalMatches < pageLimit;
       sec.style.display = (showEmpty || (term && comp.includes(term) && !role && !exp && !cities.length)) ? '' : 'none';
       return;
     }
-    let any = false;
+    let anyVisible = false;
     jobs.forEach(j => {
       const title = j.dataset.title || '';
       const loc = j.dataset.loc || '';
@@ -1639,18 +1663,41 @@ function applyFilters() {
       const okExp = matchExp(title, yrs, exp);
       const okLoc = !cities.length || cities.some(c => loc.includes(c) || (c === 'bangalore' && loc.includes('bengaluru')) || (c === 'bengaluru' && loc.includes('bangalore')));
       const match = okTerm && okRole && okExp && okLoc;
-      j.style.display = match ? '' : 'none';
-      if (match) { any = true; shownJobs++; }
+      if (match) {
+        totalMatches++;
+        if (shownJobs < pageLimit) {
+          j.style.display = '';
+          shownJobs++;
+          anyVisible = true;
+        } else {
+          j.style.display = 'none';
+        }
+      } else {
+        j.style.display = 'none';
+      }
     });
-    sec.style.display = any ? '' : 'none';
-    if (any) shownCos++;
+    sec.style.display = anyVisible ? '' : 'none';
+    if (anyVisible) shownCos++;
   });
-  countEl.textContent = `Showing ${shownJobs} job(s) across ${shownCos} company/companies`;
+
+  countEl.textContent = `Showing ${shownJobs} of ${totalMatches} matching job(s) across ${shownCos} company/companies`;
+  const remaining = totalMatches - shownJobs;
+  if (remaining > 0) {
+    const nextBatch = Math.min(PAGE_SIZE, remaining);
+    loadMoreBtn.textContent = `Load More Jobs (next ${nextBatch} of ${remaining} remaining)`;
+    loadMoreBtn.style.display = '';
+  } else {
+    loadMoreBtn.style.display = 'none';
+  }
 }
 
-[q, fRole, fExp, fLoc].forEach(el => el.addEventListener('input', applyFilters));
-[fRole, fExp].forEach(el => el.addEventListener('change', applyFilters));
-applyFilters();
+loadMoreBtn.addEventListener('click', () => {
+  pageLimit += PAGE_SIZE;
+  applyFilters(false);
+});
+[q, fRole, fExp, fLoc].forEach(el => el.addEventListener('input', () => applyFilters(true)));
+[fRole, fExp].forEach(el => el.addEventListener('change', () => applyFilters(true)));
+applyFilters(true);
 </script></main></body></html>""")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
