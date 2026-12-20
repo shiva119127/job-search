@@ -22,8 +22,11 @@ On the GitHub page, click the green **Code** button, then **Download ZIP**, and 
 
 ## 2. Start it
 
-- **Windows:** double-click **`Job Alert (Windows).bat`** (starts **Job Hustle**)
-- **Mac:** double-click **`Job Alert (Mac).command`** (starts **Job Hustle**). If your Mac blocks it ("unidentified developer" or "can't be opened"), open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. On older macOS, right-click the file and choose **Open** instead. Or skip the file: open Terminal in this folder and type `python3 job_alert.py`.
+Open Terminal in this folder and run:
+
+```bash
+python3 job_alert.py
+```
 
 When you run **Job Hustle** for the first time, it automatically loads all companies from `companies.json` (including **LinkedIn Jobs**) and opens your browser with interactive filters:
 
