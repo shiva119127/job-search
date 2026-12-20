@@ -35,8 +35,6 @@ When you run **Job Hustle** for the first time, it automatically loads all compa
 3. **Remote jobs only** & **Internships only** toggles
 4. **100-per-page Load More** pagination and **LinkedIn referral** buttons for alumni, peers, and recruiters
 
-**After that:** double-click the same file any time to see today's jobs. If you said yes to question 7, your computer also checks every 30 minutes while it's on and pops up an alert when a new job appears.
-
 ## Getting a referral
 
 Each company has buttons that open LinkedIn searches:
