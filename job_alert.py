@@ -848,7 +848,11 @@ def fetch_rippling(src, ctx):
 def fetch_linkedin(src, ctx):
     from urllib.parse import urlparse, parse_qs, quote
     qs = parse_qs(urlparse(src["url"]).query)
-    kws = qs.get("keywords") or ["Software Engineer", "AI ML Data", "Product Manager", "Growth Manager", "Intern"]
+    kws = qs.get("keywords") or [
+        "Software Engineer", "AI ML Data", "Product Manager", "Technical Product Manager",
+        "Growth Manager", "Intern", "Backend", "Frontend", "Full Stack",
+        "Data Scientist", "DevOps", "Designer", "Analyst"
+    ]
     loc_q = (qs.get("location") or ["India"])[0]
     jobs, seen = [], set()
     for kw in kws:
