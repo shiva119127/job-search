@@ -7,7 +7,7 @@ A personal job-hunting portal with a sunset-gradient web UI. Clone and run it on
 
 Apply on day one, not three weeks later. Runs locally on your computer with zero accounts or external dependencies—just Python.
 
-![Job Alert UI](ui-preview.png)
+![Job Hustle UI](ui-preview.jpg)
 
 ## 0. Get this folder
 
