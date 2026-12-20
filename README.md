@@ -19,6 +19,15 @@ Most openings get flooded within days. **Job Hustle** runs locally on your machi
 
 ---
 
+## How It Works
+
+1. **Discover & Fetch:** `job_alert.py` reads your watchlist from `companies.json` (plus **LinkedIn Jobs**) and queries each company's ATS API or career page in parallel—falling back to headless Chrome for JavaScript-rendered startup websites.
+2. **Track Seen Roles:** `storage.py` saves seen job IDs locally in `~/.job-alert/state.json` so background checks only alert you on brand-new postings.
+3. **Render the Portal:** `ui_renderer.py` builds a self-contained static web page (`~/.job-alert/results.html`) with client-side **Role**, **Experience**, **City**, **Remote**, **Internship**, and **Keyword** filters plus 100-per-page pagination.
+4. **Apply & Get Referred:** Every job links straight to the company's official application page, while each company card includes LinkedIn referral searches for your college alumni, peers in your target roles, and recruiters.
+
+---
+
 ## Quick Start
 
 **Requirements:** Python 3 (built-in on macOS; install from [python.org](https://www.python.org/downloads/) on Windows with *"Add python.exe to PATH"* checked).
