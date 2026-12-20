@@ -457,6 +457,8 @@ def detect_source(url):
     if host == "careers.google.com" or (host.endswith("google.com") and "careers" in u.path):
         return {"ats": "google", "key": "google", "label": "Google Careers"}
 
+    if host.endswith("linkedin.com") and "/jobs" in u.path:
+        return {"ats": "linkedin", "url": url, "key": f"linkedin:{url}", "label": "LinkedIn Jobs"}
     if host.endswith(".recruitee.com"):
         return {"ats": "recruitee", "host": host, "key": f"recruitee:{host}", "label": "Recruitee"}
     if host == "apply.workable.com" and parts:
@@ -843,6 +845,44 @@ def fetch_rippling(src, ctx):
             for j in data if j.get("uuid") and j.get("name") and j.get("url")]
 
 
+def fetch_linkedin(src, ctx):
+    from urllib.parse import urlparse, parse_qs, quote
+    qs = parse_qs(urlparse(src["url"]).query)
+    kws = qs.get("keywords") or ["Software Engineer", "AI ML Data", "Product Manager", "Growth Manager", "Intern"]
+    loc_q = (qs.get("location") or ["India"])[0]
+    jobs, seen = [], set()
+    for kw in kws:
+        for start in (0, 10):
+            api = (f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
+                   f"?keywords={quote(kw)}&location={quote(loc_q)}&start={start}")
+            try:
+                page = http(api, want="text")
+            except Exception:
+                break
+            cards = re.findall(r'<li[^>]*>(.*?)</li>', page, re.S)
+            if not cards:
+                break
+            for c in cards:
+                t = re.search(r'base-search-card__title[^>]*>(.*?)</h3>', c, re.S)
+                comp = re.search(r'base-search-card__subtitle[^>]*>(.*?)</h4>', c, re.S)
+                loc = re.search(r'job-search-card__location[^>]*>(.*?)</span>', c, re.S)
+                href = re.search(r'href="(https://[^"]*linkedin\.com/jobs/view/[^"]+)"', c)
+                dt = re.search(r'<time[^>]+datetime="([^"]+)"', c)
+                if not (t and href):
+                    continue
+                jurl = href.group(1).split("?")[0]
+                if jurl in seen:
+                    continue
+                seen.add(jurl)
+                title = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", t.group(1))).strip()
+                cname = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", comp.group(1))).strip() if comp else ""
+                jloc = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", loc.group(1))).strip() if loc else ""
+                full_title = f"{title} ({cname})" if cname else title
+                jobs.append(mkjob(jid=jurl, title=full_title, url=jurl, location=jloc,
+                                  posted=parse_iso(dt.group(1)) if dt else None))
+    return jobs
+
+
 def fetch_recruitee(src, ctx):
     data = http(f"https://{src['host']}/api/offers/", want="json")
     return [mkjob(jid=str(o["id"]), title=o["title"], url=o["careers_url"],
@@ -864,11 +904,11 @@ FETCHERS = {"workday": fetch_workday, "greenhouse": fetch_greenhouse, "lever": f
             "ashby": fetch_ashby, "smartrecruiters": fetch_smartrecruiters,
             "oracle": fetch_oracle, "amazon": fetch_amazon, "google": fetch_google,
             "rippling": fetch_rippling, "recruitee": fetch_recruitee, "workable": fetch_workable,
-            "generic": fetch_generic}
+            "linkedin": fetch_linkedin, "generic": fetch_generic}
 DETAILS = {"workday": detail_workday, "greenhouse": detail_greenhouse,
            "smartrecruiters": detail_smartrecruiters}
 # Sites where we read every open job (so any job we haven't seen is new).
-FULL_BOARD = {"greenhouse", "lever", "ashby", "smartrecruiters", "rippling", "recruitee", "workable", "generic"}
+FULL_BOARD = {"greenhouse", "lever", "ashby", "smartrecruiters", "rippling", "recruitee", "workable", "linkedin", "generic"}
 
 
 # --------------------------------------------------------------------------- #

@@ -154,6 +154,7 @@
     {"name": "Wipro", "careers": "https://careers.wipro.com"},
     {"name": "HCLTech", "aliases": ["HCL", "HCL Technologies"], "careers": "https://www.hcltech.com/careers"},
     {"name": "Cognizant", "careers": "https://careers.cognizant.com"},
-    {"name": "Offlyn", "url": "https://offlyn.life/"}
+    {"name": "Offlyn", "url": "https://offlyn.life/"},
+    {"name": "LinkedIn Jobs", "url": "https://www.linkedin.com/jobs/search?location=India"}
   ]
 }
