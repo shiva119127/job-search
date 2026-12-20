@@ -772,7 +772,7 @@ def _extract_generic_jobs(page, base_url):
                     if title and jurl not in seen_urls:
                         seen_urls.add(jurl)
                         jobs.append(mkjob(jid=jurl, title=title, url=jurl, location=loc,
-                                          posted=item.get("datePosted")))
+                                          posted=parse_iso(item.get("datePosted"))))
         except Exception:
             pass
 
@@ -846,7 +846,7 @@ def fetch_rippling(src, ctx):
 def fetch_recruitee(src, ctx):
     data = http(f"https://{src['host']}/api/offers/", want="json")
     return [mkjob(jid=str(o["id"]), title=o["title"], url=o["careers_url"],
-                  location=o.get("location") or "", posted=o.get("published_at"))
+                  location=o.get("location") or "", posted=parse_iso(o.get("published_at")))
             for o in (data or {}).get("offers", []) if o.get("id") and o.get("title") and o.get("careers_url")]
 
 
@@ -856,7 +856,7 @@ def fetch_workable(src, ctx):
     return [mkjob(jid=j["shortcode"], title=j["title"],
                   url=f"https://apply.workable.com/{src['slug']}/j/{j['shortcode']}/",
                   location=(j.get("location") or {}).get("city") or (j.get("location") or {}).get("country") or "",
-                  posted=j.get("published"))
+                  posted=parse_iso(j.get("published")))
             for j in (data or {}).get("results", []) if j.get("shortcode") and j.get("title")]
 
 
