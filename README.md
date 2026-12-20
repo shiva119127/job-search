@@ -9,6 +9,8 @@ Apply on day one, not three weeks later. Runs locally on your computer with zero
 
 ![Job Hustle UI](ui-preview.jpg)
 
+> **[Watch the Demo Video (`job-hustle-demo.mp4`)](job-hustle-demo.mp4)**
+
 ## 0. Get this folder
 
 On the GitHub page, click the green **Code** button, then **Download ZIP**, and unzip it. If you use git, you can also run `git clone` on the repository link instead.
