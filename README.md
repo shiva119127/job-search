@@ -54,20 +54,12 @@ It then loads every company from `companies.json` (plus **LinkedIn Jobs**) and o
 
 ---
 
-## CLI Commands
+## Referral & Application Playbook
 
-Use `python3` on macOS/Linux or `python` on Windows:
-
-| Command | Description |
-|---|---|
-| `python3 job_alert.py` | Fetch all open jobs and open the web portal |
-| `python3 job_alert.py search "Goldman Sachs" --exp fresher` | Run a targeted search for one company |
-| `python3 job_alert.py add Rubrik, Zscaler` | Add companies to your watchlist |
-| `python3 job_alert.py add Offlyn --url https://offlyn.life/` | Add a custom startup career page |
-| `python3 job_alert.py remove Rubrik` | Remove a company from your watchlist |
-| `python3 job_alert.py today --days 7` | Limit results to the past 7 days |
-| `python3 job_alert.py uninstall` | Stop the 30-minute background scheduler |
-| `python3 job_alert.py test-notify` | Send a test desktop notification |
+1. **Filter Fast:** Open the portal, pick your **Role**, **Experience** (or toggle **Internships only** / **Remote jobs only**), and type your target **Cities**.
+2. **Apply Early:** Click **Apply** to jump straight to the company's official application form—no third-party redirects.
+3. **Message Referrers:** Use the **Alumni**, **Role Peers**, and **Recruiters** LinkedIn buttons under each company card to send a short 2-line connection note with the exact job link.
+4. **Stay Updated:** Background checks run every 30 minutes and notify you as soon as a new role is posted.
 
 ---
 
