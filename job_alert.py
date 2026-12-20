@@ -457,6 +457,10 @@ def detect_source(url):
     if host == "careers.google.com" or (host.endswith("google.com") and "careers" in u.path):
         return {"ats": "google", "key": "google", "label": "Google Careers"}
 
+    if host.endswith(".recruitee.com"):
+        return {"ats": "recruitee", "host": host, "key": f"recruitee:{host}", "label": "Recruitee"}
+    if host == "apply.workable.com" and parts:
+        return {"ats": "workable", "slug": parts[0], "key": f"workable:{parts[0]}", "label": "Workable"}
     if host == "ats.rippling.com" and parts:
         return {"ats": "rippling", "board": parts[0], "key": f"rippling:{parts[0]}", "label": "Rippling ATS"}
     if host.endswith("rippling.com") and "careers" in u.path:
@@ -737,7 +741,7 @@ def _render_dom(url):
     try:
         res = subprocess.run(
             [chrome, "--headless", "--disable-gpu", "--no-sandbox",
-             "--virtual-time-budget=6000", "--dump-dom", url],
+             "--virtual-time-budget=10000", "--dump-dom", url],
             capture_output=True, text=True, timeout=20
         )
         return res.stdout or ""
@@ -782,7 +786,7 @@ def _extract_generic_jobs(page, base_url):
         clean_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", text)).strip()
         if not clean_text or len(clean_text) < 4 or len(clean_text) > 250:
             continue
-        if job_kw.search(clean_text) or ("/job" in href.lower() or "/career" in href.lower() or "/position" in href.lower()):
+        if job_kw.search(clean_text) or any(k in href.lower() for k in ("/job", "/career", "/position", "/role", "/opening", "/requisition")):
             jurl = urljoin(base_url, href)
             if jurl not in seen_urls and jurl.startswith("http"):
                 seen_urls.add(jurl)
@@ -839,14 +843,32 @@ def fetch_rippling(src, ctx):
             for j in data if j.get("uuid") and j.get("name") and j.get("url")]
 
 
+def fetch_recruitee(src, ctx):
+    data = http(f"https://{src['host']}/api/offers/", want="json")
+    return [mkjob(jid=str(o["id"]), title=o["title"], url=o["careers_url"],
+                  location=o.get("location") or "", posted=o.get("published_at"))
+            for o in (data or {}).get("offers", []) if o.get("id") and o.get("title") and o.get("careers_url")]
+
+
+def fetch_workable(src, ctx):
+    data = http(f"https://apply.workable.com/api/v3/accounts/{src['slug']}/jobs",
+                method="POST", body={"query": "", "location": [], "department": [], "worktype": [], "remote": []}, want="json")
+    return [mkjob(jid=j["shortcode"], title=j["title"],
+                  url=f"https://apply.workable.com/{src['slug']}/j/{j['shortcode']}/",
+                  location=(j.get("location") or {}).get("city") or (j.get("location") or {}).get("country") or "",
+                  posted=j.get("published"))
+            for j in (data or {}).get("results", []) if j.get("shortcode") and j.get("title")]
+
+
 FETCHERS = {"workday": fetch_workday, "greenhouse": fetch_greenhouse, "lever": fetch_lever,
             "ashby": fetch_ashby, "smartrecruiters": fetch_smartrecruiters,
             "oracle": fetch_oracle, "amazon": fetch_amazon, "google": fetch_google,
-            "rippling": fetch_rippling, "generic": fetch_generic}
+            "rippling": fetch_rippling, "recruitee": fetch_recruitee, "workable": fetch_workable,
+            "generic": fetch_generic}
 DETAILS = {"workday": detail_workday, "greenhouse": detail_greenhouse,
            "smartrecruiters": detail_smartrecruiters}
 # Sites where we read every open job (so any job we haven't seen is new).
-FULL_BOARD = {"greenhouse", "lever", "ashby", "smartrecruiters", "rippling", "generic"}
+FULL_BOARD = {"greenhouse", "lever", "ashby", "smartrecruiters", "rippling", "recruitee", "workable", "generic"}
 
 
 # --------------------------------------------------------------------------- #
