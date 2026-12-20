@@ -1074,13 +1074,14 @@ def check_company(company, profile, days, state, only_new=False):
 # --------------------------------------------------------------------------- #
 def people_links(company, profile):
     q = lambda s: "https://www.linkedin.com/search/results/people/?keywords=" + urllib.parse.quote(s)
-    role = profile.get("role_label") or "software engineer"
+    roles = list(dict.fromkeys(profile.get("roles") or [profile.get("role_label") or "software engineer"]))
     region = "India" if country_hint(profile) == "IND" else ((profile.get("locations") or [""])[0])
     links = []
     if profile.get("college"):
         links.append((f"Alumni from {profile['college']}", q(f"{company} {profile['college']}")))
-    nice = " ".join(w.upper() if len(w) <= 3 and w not in ("and", "of") else w.capitalize() for w in role.split())
-    links.append((f"{nice}s at {company}", q(f"{company} {role} {region}".strip())))
+    for role in roles:
+        nice = " ".join(w.upper() if len(w) <= 3 and w not in ("and", "of") else w.capitalize() for w in role.split())
+        links.append((f"{nice}s at {company}", q(f"{company} {role} {region}".strip())))
     links.append((f"Recruiters at {company}", q(f"{company} recruiter {region}".strip())))
     return links
 
