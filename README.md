@@ -47,11 +47,13 @@ Pick 2 or 3 people. Send a short connection note: who you are, the exact job lin
 
 ## Which companies work?
 
-About 95 companies are built in, including Google, Amazon, NVIDIA, Salesforce, Adobe, Intel, JPMorgan, Oracle, PayPal, Visa, Cisco, Mastercard, Target, Stripe, Databricks, Swiggy, PhonePe, Razorpay, Meesho, CRED and Paytm. The full list is in `companies.json`.
+## Which companies & platforms work?
 
-For a company that isn't built in, type its name anyway. The script looks for its job board on its own and asks you to confirm. If it still can't find it, it asks you to paste one job link from the company's careers site. You only do that once.
+**145+ companies** are built into `companies.json` (plus **LinkedIn Jobs**), including Google, Amazon, NVIDIA, Salesforce, Adobe, Intel, JPMorgan, Oracle, PayPal, Visa, Cisco, Mastercard, Target, Stripe, Databricks, Rippling, Swiggy, PhonePe, Razorpay, Meesho, CRED, Paytm, Lenskart, Offlyn, and more.
 
-Some companies, like Microsoft, Meta, Apple, Flipkart and Uber, run job sites this script can't read. For those you still get the careers-page link and the LinkedIn referral buttons.
+- **Supported ATS & job boards:** Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Oracle Recruiting, Rippling ATS, Recruitee, Workable, Amazon Jobs, Google Careers, and **LinkedIn Jobs**.
+- **Independent startup websites:** Any custom company career page is also supported via the generic scraper (with headless Chrome fallback for JS-rendered pages).
+- **Add your own:** Run `python3 job_alert.py add "<Company>" --url "<careers-or-job-url>"` to add any company not in `companies.json`.
 
 ## More commands (optional)
 
@@ -82,8 +84,15 @@ Use quotes or commas for names with spaces: `search "Goldman Sachs"`.
 
 ---
 
-### For whoever shares this with students
+### Project Structure
 
-- To add or fix a company, edit `companies.json`. Use `url` for a job-board link, `urls` for several job sites, or `careers` alone for a site that can't be read.
-- Every copy of the script downloads `companies.json` from this GitHub repository once a day (`DIRECTORY_URL` near the top of `job_alert.py`). So when you push a change to `companies.json`, students get it automatically, without downloading again.
-- Supported job sites: Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Oracle Recruiting, Amazon and Google.
+- `job_alert.py` — CLI entrypoint, job-board scrapers, notifications, and background scheduler
+- `ui_renderer.py` — Sunset-gradient HTML/CSS/JS UI, live filters, and pagination
+- `storage.py` — Local configuration and state persistence (`~/.job-alert/`)
+- `companies.json` — Directory of 145+ companies and LinkedIn Jobs (auto-synced via `DIRECTORY_URL`)
+
+### Feedback & Connect
+
+- **Suggestions / Bug Reports:** [shiva.119127@gmail.com](mailto:shiva.119127@gmail.com?subject=Job%20Hustle%20-%20Improvement%20Suggestion)
+- **LinkedIn:** [shivamsingh2729](https://www.linkedin.com/in/shivamsingh2729/)
+- **Instagram:** [@mainkiskahun](https://www.instagram.com/mainkiskahun/)
