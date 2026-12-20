@@ -63,6 +63,7 @@ CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 STATE_PATH = os.path.join(DATA_DIR, "state.json")
 RESULTS_HTML = os.path.join(DATA_DIR, "results.html")
 ALERTS_HTML = os.path.join(DATA_DIR, "alerts.html")
+FEEDBACK_EMAIL = "your-email@example.com"
 LOG_PATH = os.path.join(DATA_DIR, "log.txt")
 REMOTE_DIRECTORY = os.path.join(DATA_DIR, "companies.remote.json")
 
@@ -1335,277 +1336,360 @@ def send_alerts(cfg, company, jobs, people):
 # --------------------------------------------------------------------------- #
 CSS = """
 :root {
-  --bg: #0f172a;
-  --surface: #1e293b;
-  --surface-hover: #263348;
-  --border: #334155;
-  --text: #f8fafc;
-  --muted: #94a3b8;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --green-bg: rgba(34, 197, 94, 0.15);
-  --green-text: #4ade80;
-  --amber-bg: rgba(245, 158, 11, 0.15);
-  --amber-text: #fbbf24;
-  --red-text: #f87171;
+  --green-hero: #2B6D44;
+  --green-dark: #235937;
+  --bg: #FAF8F2;
+  --surface: #FFFFFF;
+  --border: #E2DDD3;
+  --text: #1F2924;
+  --muted: #5E6B63;
+  --accent: #45B36B;
+  --accent-hover: #389B5A;
+  --pill-green-bg: #DCF5E4;
+  --pill-green-text: #1D6B3B;
+  --pill-blue-bg: #E1F2F4;
+  --pill-blue-text: #2B6B74;
+  --pill-amber-bg: #FDF2D0;
+  --pill-amber-text: #7C5D10;
 }
 * { box-sizing: border-box; }
 body {
-  font: 15px/1.6 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   margin: 0;
-  background: radial-gradient(circle at top right, #1e1b4b, var(--bg) 45%);
-  background-attachment: fixed;
+  background: var(--bg);
   color: var(--text);
   min-height: 100vh;
 }
-main {
-  max-width: 900px;
+.hero-band {
+  background: var(--green-hero);
+  color: #fff;
+  padding-bottom: 92px;
+}
+.navbar {
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 40px 20px 80px;
+  padding: 20px 24px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.brand {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #fff;
+  letter-spacing: -0.01em;
+}
+.brand span {
+  display: block;
+  padding-left: 14px;
+}
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.nav-tab {
+  background: none;
+  border: 0;
+  padding: 6px 2px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.nav-tab:hover { color: #fff; }
+.nav-tab.active {
+  color: #fff;
+  font-weight: 600;
+  border-bottom-color: #fff;
+}
+.nav-mail {
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  transition: background 0.15s ease;
+}
+.nav-mail:hover { background: rgba(255, 255, 255, 0.14); }
+.hero-inner {
+  max-width: 780px;
+  margin: 34px auto 0;
+  padding: 0 24px;
 }
 h1 {
-  font-size: 32px;
-  font-weight: 800;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.12;
   letter-spacing: -0.02em;
-  margin: 0 0 6px;
-  background: linear-gradient(90deg, #60a5fa, #a78bfa);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  margin: 0 0 16px;
+  color: #fff;
 }
+@media (max-width: 680px) { h1 { font-size: 32px; } }
 .sub {
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 16px;
+  margin: 0;
+}
+main {
+  max-width: 920px;
+  margin: -56px auto 0;
+  padding: 0 20px 80px;
+}
+.filter-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: 0 8px 28px rgba(31, 41, 36, 0.08);
+  margin-bottom: 18px;
+}
+.search-top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+@media (max-width: 680px) {
+  .search-top { flex-direction: column; align-items: stretch; }
+}
+.search-input-wrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-icon {
+  position: absolute;
+  left: 13px;
   color: var(--muted);
   font-size: 15px;
-  margin: 0 0 28px;
+  pointer-events: none;
 }
+#q {
+  width: 100%;
+  padding: 11px 135px 11px 38px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  font-size: 14px;
+  outline: none;
+}
+#q:focus, .flt:focus {
+  border-color: var(--green-hero);
+  box-shadow: 0 0 0 2px rgba(43, 109, 68, 0.14);
+}
+.inline-count {
+  position: absolute;
+  right: 12px;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.cta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 18px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border: 0;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.cta-btn:hover { background: var(--accent-hover); }
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+@media (max-width: 720px) {
+  .filter-grid { grid-template-columns: 1fr 1fr; }
+}
+.flt {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 2px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.clear-btn {
+  background: none;
+  border: 0;
+  color: var(--green-hero);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+.clear-btn:hover { text-decoration: underline; }
 section {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 20px 22px;
-  margin: 0 0 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease, border-color 0.15s ease;
-}
-section:hover {
-  border-color: #475569;
+  border-radius: 10px;
+  padding: 18px 22px;
+  margin: 0 0 14px;
+  box-shadow: 0 1px 4px rgba(31, 41, 36, 0.04);
 }
 h2 {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
+  color: var(--text);
 }
 h2 small {
   font-weight: 500;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 .job {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid #EFECE6;
   padding: 14px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
 }
-.job:first-of-type {
-  border-top: 0;
-  padding-top: 4px;
-}
-.t {
-  font-weight: 600;
-  font-size: 16px;
-  color: var(--text);
-}
-.meta {
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 3px;
-}
+.job:first-of-type { border-top: 0; padding-top: 4px; }
+@media (max-width: 600px) { .job { flex-direction: column; } }
+.job-main { flex: 1; }
+.t { font-weight: 700; font-size: 16px; color: var(--text); }
+.meta { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.tags { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
 .tag {
   display: inline-block;
-  border-radius: 999px;
-  padding: 2px 10px;
+  border-radius: 6px;
+  padding: 3px 9px;
   font-size: 12px;
   font-weight: 500;
-  margin-left: 8px;
-  background: var(--green-bg);
-  color: var(--green-text);
-  vertical-align: middle;
+  background: var(--pill-green-bg);
+  color: var(--pill-green-text);
 }
-.tag.y {
-  background: var(--amber-bg);
-  color: var(--amber-text);
+.tag.b { background: var(--pill-blue-bg); color: var(--pill-blue-text); }
+.tag.y { background: var(--pill-amber-bg); color: var(--pill-amber-text); }
+.job-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
 }
+.age { font-size: 12px; color: var(--muted); }
 a.b {
   display: inline-block;
-  margin: 10px 8px 0 0;
-  padding: 6px 14px;
-  border-radius: 8px;
+  margin: 6px 8px 0 0;
+  padding: 6px 12px;
+  border-radius: 7px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
+  background: #FAF8F2;
   text-decoration: none;
   color: var(--text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
-a.b:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: #64748b;
-  transform: translateY(-1px);
-}
+a.b:hover { background: #EFECE4; border-color: #C8C1B4; }
 a.b.apply {
+  margin: 0;
+  padding: 7px 16px;
   background: var(--accent);
   border-color: var(--accent);
   color: #fff;
+  font-size: 13px;
   font-weight: 600;
 }
-a.b.apply:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-}
+a.b.apply:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .people {
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: 12px;
+  padding-top: 10px;
   border-top: 1px dashed var(--border);
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
 }
-.none {
-  color: var(--muted);
-  font-size: 14px;
-}
-.none a, .err a {
-  color: #60a5fa;
-  text-decoration: none;
-}
-.none a:hover, .err a:hover {
-  text-decoration: underline;
-}
-.err {
-  color: var(--red-text);
-  font-size: 14px;
-}
-details { margin-top: 8px; }
-summary { cursor: pointer; color: var(--muted); }
-.tabs {
-  display: flex;
-  gap: 10px;
-  margin: 0 0 18px;
-}
-.tab {
-  padding: 9px 18px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.tab:hover {
-  border-color: #64748b;
-  color: var(--text);
-}
-.tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.search-wrap {
-  margin: 0 0 24px;
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1.2fr;
-  gap: 10px;
-}
-@media (max-width: 720px) {
-  .tabs {
-  display: flex;
-  gap: 10px;
-  margin: 0 0 18px;
-}
-.tab {
-  padding: 9px 18px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.tab:hover {
-  border-color: #64748b;
-  color: var(--text);
-}
-.tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-.search-wrap { grid-template-columns: 1fr; }
-}
-#q, .flt {
-  width: 100%;
-  padding: 11px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-#q:focus, .flt:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
-}
-#q::placeholder, .flt::placeholder {
-  color: var(--muted);
-}
-.count-bar {
-  color: var(--muted);
-  font-size: 13px;
-  margin: -14px 0 18px;
-}
-.load-more-wrap {
-  text-align: center;
-  margin: 24px 0 0;
-}
+.none { color: var(--muted); font-size: 14px; }
+.none a, .err a { color: var(--green-hero); text-decoration: none; font-weight: 600; }
+.none a:hover, .err a:hover { text-decoration: underline; }
+.err { color: #B43C3C; font-size: 14px; }
+.load-more-wrap { text-align: center; margin: 24px 0 0; }
 #load-more {
-  padding: 12px 28px;
-  border-radius: 10px;
-  border: 1px solid var(--accent);
-  background: var(--accent);
+  padding: 11px 26px;
+  border-radius: 8px;
+  border: 0;
+  background: var(--green-hero);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
+  transition: background 0.15s ease;
 }
-#load-more:hover {
-  background: var(--accent-hover);
-  transform: translateY(-1px);
+#load-more:hover { background: var(--green-dark); }
+.footer {
+  margin-top: 48px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
 }
+.footer a { color: var(--green-hero); font-weight: 600; text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
 """
 
 
 def _job_html(j, profile):
     e = html.escape
-    tags = f'<span class="tag">{e(age_label(j))}</span>'
+    age = age_label(j)
+    tags = f'<span class="tag">{e(age)}</span>'
     yrs = j.get("min_years")
     if yrs is not None:
-        cls = "tag" if years_ok(j, profile) else "tag y"
+        cls = "tag b" if years_ok(j, profile) else "tag y"
         tags += f'<span class="{cls}">asks for {yrs}+ yrs</span>'
     loc = j.get("location") or "Location not shown"
     return (f'<div class="job" data-title="{e(j["title"].lower())}" data-loc="{e(loc.lower())}" '
             f'data-yrs="{yrs if yrs is not None else ""}">'
-            f'<div class="t">{e(j["title"])}{tags}</div>'
-            f'<div class="meta">{e(loc)}</div>'
-            f'<a class="b apply" href="{e(j["url"])}" target="_blank" rel="noopener">Apply</a></div>')
+            f'<div class="job-main">'
+            f'<div class="t">{e(j["title"])}</div>'
+            f'<div class="meta">&#128205; {e(loc)}</div>'
+            f'<div class="tags">{tags}</div>'
+            f'</div>'
+            f'<div class="job-side">'
+            f'<span class="age">{e(age)}</span>'
+            f'<a class="b apply" href="{e(j["url"])}" target="_blank" rel="noopener">Apply</a>'
+            f'</div></div>')
 
 
 def _people_html(people):
@@ -1618,18 +1702,35 @@ def write_results_html(path, heading, subtitle, blocks, profile):
     e = html.escape
     with_jobs = [b for b in blocks if b["jobs"]]
     without = [b for b in blocks if not b["jobs"]]
+    mailto = f"mailto:{e(FEEDBACK_EMAIL)}?subject=Job%20Alert%20-%20Improvement%20Suggestion"
     parts = [f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
              f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
-             f"<title>{e(heading)}</title><style>{CSS}</style></head><body><main>"
-             f"<h1>{e(heading)}</h1><p class='sub'>{e(subtitle)}</p>"
-             f"<div class='tabs'>"
-             f"<button class='tab active' data-tab='companies'>Company Jobs</button>"
-             f"<button class='tab' data-tab='linkedin'>LinkedIn Jobs</button>"
+             f"<title>{e(heading)}</title><style>{CSS}</style></head><body>"
+             f"<div class='hero-band'>"
+             f"<header class='navbar'>"
+             f"<div class='brand'>Job<span>Alert</span></div>"
+             f"<nav class='nav-links'>"
+             f"<button class='nav-tab active' data-tab='companies'>Company Jobs</button>"
+             f"<button class='nav-tab' data-tab='linkedin'>LinkedIn Jobs</button>"
+             f"<a class='nav-mail' href='{mailto}'>Need Improvement?</a>"
+             f"</nav></header>"
+             f"<div class='hero-inner'>"
+             f"<h1>Find a job that&#39;s right,<br>for you <em>and</em> your career.</h1>"
+             f"<p class='sub'>{e(subtitle)}</p>"
+             f"</div></div>"
+             f"<main>"
+             f"<div class='filter-card'>"
+             f"<div class='search-top'>"
+             f"<div class='search-input-wrap'>"
+             f"<span class='search-icon'>&#128269;</span>"
+             f"<input id='q' type='search' placeholder='Search role, company, or keyword...'>"
+             f"<span id='inline-count' class='inline-count'></span>"
              f"</div>"
-             f"<div class='search-wrap'>"
-             f"<input id='q' type='search' placeholder='Search role, company, keyword...'>"
+             f"<a class='cta-btn' href='{mailto}'>&#9993; Need Improvement?</a>"
+             f"</div>"
+             f"<div class='filter-grid'>"
              f"<select id='f-role' class='flt'>"
-             f"<option value=''>All Roles</option>"
+             f"<option value=''>Role Type</option>"
              f"<option value='software'>Software / Engineering</option>"
              f"<option value='ai'>AI / ML / Data</option>"
              f"<option value='product'>Product / Growth</option>"
@@ -1639,14 +1740,21 @@ def write_results_html(path, heading, subtitle, blocks, profile):
              f"<option value='business'>Business / Sales / Ops</option>"
              f"</select>"
              f"<select id='f-exp' class='flt'>"
-             f"<option value=''>All Experience</option>"
+             f"<option value=''>Experience</option>"
              f"<option value='intern'>Internship</option>"
              f"<option value='fresher'>Fresher / Entry (0-1 yr)</option>"
              f"<option value='mid'>1-3 yrs</option>"
              f"<option value='senior'>3+ yrs</option>"
              f"</select>"
-             f"<input id='f-loc' class='flt' type='search' placeholder='City (e.g. Bangalore, Delhi)'>"
-             f"</div><div id='count' class='count-bar'></div>"]
+             f"<input id='f-loc' class='flt' type='search' placeholder='City (Bangalore, Delhi...)'>"
+             f"<select id='f-remote' class='flt'>"
+             f"<option value=''>Work Mode</option>"
+             f"<option value='remote'>Remote</option>"
+             f"<option value='hybrid'>Hybrid</option>"
+             f"</select>"
+             f"</div></div>"
+             f"<div class='toolbar'><span id='count'></span>"
+             f"<button id='clear-all' class='clear-btn' type='button'>Clear all filters</button></div>"]
     for b in with_jobs:
         jobs_sorted = sorted(b["jobs"], key=lambda j: str(j.get("posted") or ""), reverse=True)
         src_type = "linkedin" if b["name"].lower() == "linkedin jobs" else "companies"
@@ -1672,8 +1780,11 @@ const q = document.getElementById('q');
 const fRole = document.getElementById('f-role');
 const fExp = document.getElementById('f-exp');
 const fLoc = document.getElementById('f-loc');
+const fRemote = document.getElementById('f-remote');
 const countEl = document.getElementById('count');
+const inlineCountEl = document.getElementById('inline-count');
 const loadMoreBtn = document.getElementById('load-more');
+const clearAllBtn = document.getElementById('clear-all');
 const PAGE_SIZE = 100;
 let pageLimit = PAGE_SIZE;
 let activeTab = 'companies';
@@ -1703,6 +1814,7 @@ function applyFilters(resetPage = true) {
   const term = q.value.trim().toLowerCase();
   const role = fRole.value;
   const exp = fExp.value;
+  const remote = fRemote.value;
   const cities = fLoc.value.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   let totalMatches = 0, shownJobs = 0, shownCos = 0;
 
@@ -1715,8 +1827,8 @@ function applyFilters(resetPage = true) {
     const comp = sec.dataset.company || '';
     const jobs = sec.querySelectorAll('.job');
     if (!jobs.length) {
-      const showEmpty = !term && !role && !exp && !cities.length && totalMatches < pageLimit;
-      sec.style.display = (showEmpty || (term && comp.includes(term) && !role && !exp && !cities.length)) ? '' : 'none';
+      const showEmpty = !term && !role && !exp && !remote && !cities.length && totalMatches < pageLimit;
+      sec.style.display = (showEmpty || (term && comp.includes(term) && !role && !exp && !remote && !cities.length)) ? '' : 'none';
       return;
     }
     let anyVisible = false;
@@ -1727,8 +1839,9 @@ function applyFilters(resetPage = true) {
       const okTerm = !term || comp.includes(term) || j.textContent.toLowerCase().includes(term);
       const okRole = !role || ROLE_RX[role].test(title);
       const okExp = matchExp(title, yrs, exp);
+      const okRemote = !remote || loc.includes(remote) || title.includes(remote);
       const okLoc = !cities.length || cities.some(c => loc.includes(c) || (c === 'bangalore' && loc.includes('bengaluru')) || (c === 'bengaluru' && loc.includes('bangalore')));
-      const match = okTerm && okRole && okExp && okLoc;
+      const match = okTerm && okRole && okExp && okRemote && okLoc;
       if (match) {
         totalMatches++;
         if (shownJobs < pageLimit) {
@@ -1746,6 +1859,7 @@ function applyFilters(resetPage = true) {
     if (anyVisible) shownCos++;
   });
 
+  inlineCountEl.textContent = `${shownJobs} / ${totalMatches} jobs`;
   countEl.textContent = `Showing ${shownJobs} of ${totalMatches} matching job(s) across ${shownCos} company/companies`;
   const remaining = totalMatches - shownJobs;
   if (remaining > 0) {
@@ -1761,21 +1875,24 @@ loadMoreBtn.addEventListener('click', () => {
   pageLimit += PAGE_SIZE;
   applyFilters(false);
 });
-document.querySelectorAll('.tab').forEach(btn => {
+clearAllBtn.addEventListener('click', () => {
+  q.value = ''; fRole.value = ''; fExp.value = ''; fLoc.value = ''; fRemote.value = '';
+  applyFilters(true);
+});
+document.querySelectorAll('.nav-tab').forEach(btn => {
   btn.addEventListener('click', () => {
     activeTab = btn.dataset.tab;
-    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('active', b === btn));
     applyFilters(true);
   });
 });
-[q, fRole, fExp, fLoc].forEach(el => el.addEventListener('input', () => applyFilters(true)));
-[fRole, fExp].forEach(el => el.addEventListener('change', () => applyFilters(true)));
+[q, fRole, fExp, fLoc, fRemote].forEach(el => el.addEventListener('input', () => applyFilters(true)));
+[fRole, fExp, fRemote].forEach(el => el.addEventListener('change', () => applyFilters(true)));
 applyFilters(true);
-</script></main></body></html>""")
+</script><footer class="footer">Have a suggestion or found a bug? <a href="mailto:""" + FEEDBACK_EMAIL + """?subject=Job%20Alert%20-%20Improvement%20Suggestion">Need Improvement? Mail me</a></footer></main></body></html>""")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write("".join(parts))
-
 
 def write_alerts_html(state, profile):
     by_company = []
