@@ -1489,6 +1489,31 @@ a.b.apply:hover {
 }
 details { margin-top: 8px; }
 summary { cursor: pointer; color: var(--muted); }
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+.tab {
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tab:hover {
+  border-color: #64748b;
+  color: var(--text);
+}
+.tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
 .search-wrap {
   margin: 0 0 24px;
   display: grid;
@@ -1496,7 +1521,32 @@ summary { cursor: pointer; color: var(--muted); }
   gap: 10px;
 }
 @media (max-width: 720px) {
-  .search-wrap { grid-template-columns: 1fr; }
+  .tabs {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+.tab {
+  padding: 9px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tab:hover {
+  border-color: #64748b;
+  color: var(--text);
+}
+.tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.search-wrap { grid-template-columns: 1fr; }
 }
 #q, .flt {
   width: 100%;
@@ -1572,6 +1622,10 @@ def write_results_html(path, heading, subtitle, blocks, profile):
              f"<meta name='viewport' content='width=device-width,initial-scale=1'>"
              f"<title>{e(heading)}</title><style>{CSS}</style></head><body><main>"
              f"<h1>{e(heading)}</h1><p class='sub'>{e(subtitle)}</p>"
+             f"<div class='tabs'>"
+             f"<button class='tab active' data-tab='companies'>Company Jobs</button>"
+             f"<button class='tab' data-tab='linkedin'>LinkedIn Jobs</button>"
+             f"</div>"
              f"<div class='search-wrap'>"
              f"<input id='q' type='search' placeholder='Search role, company, keyword...'>"
              f"<select id='f-role' class='flt'>"
@@ -1595,12 +1649,14 @@ def write_results_html(path, heading, subtitle, blocks, profile):
              f"</div><div id='count' class='count-bar'></div>"]
     for b in with_jobs:
         jobs_sorted = sorted(b["jobs"], key=lambda j: str(j.get("posted") or ""), reverse=True)
-        parts.append(f"<section data-company='{e(b['name'].lower())}'><h2>{e(b['name'])} <small>{len(jobs_sorted)} job(s) &middot; "
+        src_type = "linkedin" if b["name"].lower() == "linkedin jobs" else "companies"
+        parts.append(f"<section data-company='{e(b['name'].lower())}' data-source='{src_type}'><h2>{e(b['name'])} <small>{len(jobs_sorted)} job(s) &middot; "
                      f"{e(b.get('label', ''))}</small></h2>")
         parts += [_job_html(j, profile) for j in jobs_sorted]
         parts.append(_people_html(b["people"]) + "</section>")
     for b in without:
-        parts.append(f"<section data-company='{e(b['name'].lower())}'><h2>{e(b['name'])} <small>{e(b.get('label', ''))}</small></h2>")
+        src_type = "linkedin" if b["name"].lower() == "linkedin jobs" else "companies"
+        parts.append(f"<section data-company='{e(b['name'].lower())}' data-source='{src_type}'><h2>{e(b['name'])} <small>{e(b.get('label', ''))}</small></h2>")
         link = (f" <a href='{e(b['careers'])}' target='_blank' rel='noopener'>Open their careers page</a>"
                 if b.get("careers") else "")
         if b.get("error"):
@@ -1620,6 +1676,7 @@ const countEl = document.getElementById('count');
 const loadMoreBtn = document.getElementById('load-more');
 const PAGE_SIZE = 100;
 let pageLimit = PAGE_SIZE;
+let activeTab = 'companies';
 
 const ROLE_RX = {
   software: /\\b(software|swe|sde|developer|engineer|backend|frontend|full[- ]?stack|mobile|ios|android|web)\\b/i,
@@ -1650,6 +1707,11 @@ function applyFilters(resetPage = true) {
   let totalMatches = 0, shownJobs = 0, shownCos = 0;
 
   document.querySelectorAll('section').forEach(sec => {
+    const src = sec.dataset.source || 'companies';
+    if (src !== activeTab) {
+      sec.style.display = 'none';
+      return;
+    }
     const comp = sec.dataset.company || '';
     const jobs = sec.querySelectorAll('.job');
     if (!jobs.length) {
@@ -1698,6 +1760,13 @@ function applyFilters(resetPage = true) {
 loadMoreBtn.addEventListener('click', () => {
   pageLimit += PAGE_SIZE;
   applyFilters(false);
+});
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b === btn));
+    applyFilters(true);
+  });
 });
 [q, fRole, fExp, fLoc].forEach(el => el.addEventListener('input', () => applyFilters(true)));
 [fRole, fExp].forEach(el => el.addEventListener('change', () => applyFilters(true)));
