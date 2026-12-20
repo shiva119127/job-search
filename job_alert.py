@@ -1768,12 +1768,24 @@ def cmd_test_notify(args, cfg):
           "System Settings > Notifications; on Windows, check that Focus / Do Not Disturb is off.")
 
 
-def ensure_default_config(cfg):
-    """Auto-populate all companies from companies.json with no interactive prompts."""
+def ensure_default_config(cfg, args=None):
+    """Ask 3 quick questions on first run, then load all companies from companies.json."""
     changed = False
     if not cfg.get("profile"):
-        cfg["profile"] = {"roles": [], "role_label": "all", "level": "any", "locations": [], "college": ""}
+        college = ""
+        roles, role_label = [], "software engineer"
+        bg = False
+        if interactive():
+            print("\nWelcome to Job Hustle! Just 3 quick questions before we load all jobs:\n")
+            college = ask("1) Your college name (for LinkedIn alumni referrals, optional)")
+            raw_roles = ask("2) Roles you're most interested in (comma-separated, e.g. Software Engineer, AI/ML, Product Manager)", "Software Engineer")
+            roles = [r.strip() for r in raw_roles.split(",") if r.strip()]
+            role_label = roles[0] if roles else "software engineer"
+            bg = ask_yes("3) Check automatically every 30 minutes for new jobs?", True)
+        cfg["profile"] = {"roles": roles, "role_label": role_label, "level": "any", "locations": [], "college": college}
         changed = True
+    else:
+        bg = False
     if not cfg.get("companies"):
         directory = load_directory()
         items = []
@@ -1788,6 +1800,8 @@ def ensure_default_config(cfg):
         changed = True
     if changed:
         save_json(CONFIG_PATH, cfg)
+        if bg and args is not None:
+            cmd_install(args, cfg)
 
 
 def main():
@@ -1826,7 +1840,7 @@ def main():
 
     cmd = args.cmd
     if not cfg.get("profile") or not cfg.get("companies"):
-        ensure_default_config(cfg)
+        ensure_default_config(cfg, args)
     if cmd is None:
         cmd = "today"
         args.days, args.no_open = 3650, False
